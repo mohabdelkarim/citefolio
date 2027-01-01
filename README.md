@@ -16,6 +16,12 @@ Upload a document, ask questions, get a streamed answer with page citations. Pub
 
 ![Citefolio demo UI](docs/assets/demo.png)
 
+## Quick tour
+
+Use a public PDF with numbered pages. Ask “Which page states the main finding?” and compare the answer with the cited passage. Avoid uploading confidential files.
+
+Find open research papers to use for a citation check in [AI Paper Scout](https://github.com/mohabdelkarim/ai-paper-scout).
+
 ## Why it exists
 
 I wanted a RAG demo where you can see which page the answer came from. Hybrid search and rerank run on the API; the UI streams tokens and lists sources. Good enough as a portfolio piece, and usable as a small starter if you want citation-heavy PDF Q&A.
