@@ -1,8 +1,8 @@
-﻿# Citefolio
+# Citefolio
 
-**Ask your PDF. Answers cite the page.**
+**Ask your PDF and see where the answer came from.**
 
-Upload a document, ask questions, get a streamed answer with page citations. Public portfolio RAG demo. Sessions last about two hours. No login.
+Upload a PDF, DOCX or TXT file, ask questions and get a streamed answer with its sources. Page numbers are estimates. This is a public portfolio demo: sessions last about two hours and there is no login.
 
 [![Live demo](https://img.shields.io/badge/demo-GitHub%20Pages-12141A?style=flat-square)](https://mohabdelkarim.github.io/citefolio/)
 [![API](https://img.shields.io/badge/API-Vercel-C45C4A?style=flat-square)](https://citefolio-api.vercel.app/api/health)
@@ -24,7 +24,7 @@ Find open research papers to use for a citation check in [AI Paper Scout](https:
 
 ## Why it exists
 
-I wanted a RAG demo where you can see which page the answer came from. Hybrid search and rerank run on the API; the UI streams tokens and lists sources. Good enough as a portfolio piece, and usable as a small starter if you want citation-heavy PDF Q&A.
+I wanted a RAG demo that shows which part of a document the answer came from. Search and reranking run on the API. The page streams the answer and lists the sources.
 
 ## Architecture
 
@@ -38,7 +38,7 @@ flowchart LR
   A --> L[Groq → Cerebras LLM]
 ```
 
-Rough pipeline: input checks → semantic cache → query rewrite / HyDE when needed → BM25 + pgvector (RRF) → retrieval checks → Cohere rerank → pack context → stream answer → output checks → cache / log.
+Rough pipeline: input checks → semantic cache → query rewrite / HyDE → BM25 + pgvector (RRF) → retrieval checks → Cohere rerank → pack context → stream answer → output checks → cache / log.
 
 Longer notes: [`docs/architecture.md`](docs/architecture.md).
 
@@ -62,28 +62,29 @@ Code: [`backend/app/core/chunker.py`](backend/app/core/chunker.py). Defaults in 
 
 Recursive split prefers natural breaks in order: paragraph (`\n\n`), line (`\n`), sentence (`. `), word, then character. That keeps chunks readable for BM25 and embeddings instead of cutting mid-sentence when a cheaper fixed window would.
 
-Each chunk stores `filename`, char offsets, and `estimated_page` (char position / ~3000). The UI cites that page estimate under answers. Real PDF page numbers would need a richer parser; this stays honest for text extraction.
+Each chunk stores `filename`, char offsets, and `estimated_page` (char position / ~3000). The UI shows that estimate under each answer, so it can differ from the real page number in your PDF.
 
 ## Evaluation
 
-After each answer, RAGAs runs off the request path and writes scores to `query_logs`. Live thumbs go to `query_feedback` via `POST /api/feedback` (Yes = `1`, No = `-1`).
+The demo does not score its answers automatically. Visitors can rate an answer, and the rating goes to `query_feedback` through `POST /api/feedback` (Yes = `1`, No = `-1`).
 
-| Metric | What it checks | Where it lands |
-|--------|----------------|----------------|
-| Faithfulness | Is the answer grounded in the retrieved chunks? | `query_logs.faithfulness` |
-| Answer relevancy | Does the answer address the question? | `query_logs.answer_relevancy` |
-| Context precision | Were the retrieved chunks useful for that answer? | `query_logs.context_precision` |
-| Human feedback | Visitor Yes / No on the demo | `query_feedback.rating` |
+There is also a RAGAs helper for local use. Install `backend/requirements_eval.txt` and call it yourself; the API does not run it. It measures:
 
-Helper: [`backend/app/utils/evaluation.py`](backend/app/utils/evaluation.py). No fixed leaderboard numbers in this README until a labeled sample set is checked in.
+| Metric | What it checks |
+|--------|----------------|
+| Faithfulness | Is the answer grounded in the retrieved chunks? |
+| Answer relevancy | Does the answer address the question? |
+| Context precision | Were the retrieved chunks useful for that answer? |
+
+Helper: [`backend/app/utils/evaluation.py`](backend/app/utils/evaluation.py). There are no scores here because there is no labeled test set yet.
 
 ## Optimizations
 
-Real tradeoffs in this demo, not a wish list:
+Choices made in this demo:
 
 - **Hybrid + RRF:** BM25 catches exact terms; pgvector catches paraphrase. RRF (`k=60`) merges ranks. The confidence guard uses **cosine similarity**, not RRF score, because fused ranks are tiny (~0.01) and would always fail a 0.25 threshold.
 - **Rerank:** retrieve top 20, Cohere keeps top 5 before generation. Costs an API call; skips if Cohere is unset and falls back to RRF order.
-- **Query transform:** rewrite / HyDE only when the pipeline decides the raw query needs help. Extra embed + LLM cost when used.
+- **Query transform:** a question can be split, rewritten or expanded with HyDE before the search. This costs extra embedding and LLM calls.
 - **Semantic cache:** near-duplicate questions can reuse a prior answer (similarity threshold ~0.95).
 - **No OCR / no local torch:** text PDFs only; Voyage or Mistral embeds. Fits Vercel size and cold-start limits; scanned PDFs fail instead of shipping a heavy model.
 - **LLM failover:** Groq first, Cerebras if Groq is down or rate-limited.
@@ -157,7 +158,7 @@ Never commit `.env` / `.env.local`.
 1. **API (Vercel):** Root Directory `backend` → https://citefolio-api.vercel.app
 2. **Web (GitHub Pages):** static export from `web/` via [`.github/workflows/pages_deploy.yml`](.github/workflows/pages_deploy.yml) → https://mohabdelkarim.github.io/citefolio/
 
-Things that bite if you skip them:
+Things to get right:
 
 - **Body size:** upload capped at **4MB** (Vercel request body). Larger files need a different upload path.
 - **CORS:** set `CORS_ORIGINS` to include `https://mohabdelkarim.github.io` and local `http://localhost:3000`. Pages builds bake `NEXT_PUBLIC_API_URL=https://citefolio-api.vercel.app`.
