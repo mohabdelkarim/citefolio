@@ -33,7 +33,7 @@ async def _ping(url: str, api_key: str) -> str:
                 f"{url.rstrip('/')}/models",
                 headers={"Authorization": f"Bearer {api_key}"},
             )
-            return "available" if response.status_code < 500 else "unavailable"
+            return "available" if response.status_code == 200 else "unavailable"
     except Exception:
         return "unavailable"
 
@@ -44,7 +44,6 @@ async def health() -> dict:
     settings = get_settings()
     db_status = await _check_db()
     groq = await _ping(settings.groq_base_url, settings.groq_api_key)
-    cerebras = await _ping(settings.cerebras_base_url, settings.cerebras_api_key)
 
     if settings.voyage_api_key:
         embedder = "configured"
@@ -65,5 +64,4 @@ async def health() -> dict:
         "embedder": embedder,
         "reranker": reranker,
         "groq": groq,
-        "cerebras": cerebras,
     }

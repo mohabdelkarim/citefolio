@@ -1,4 +1,4 @@
-"""Streaming RAG generation with Groq primary and Cerebras fallback."""
+"""Streaming RAG generation with Groq."""
 
 from __future__ import annotations
 
@@ -50,43 +50,26 @@ class RAGGenerator:
         query: str,
         context: str,
     ) -> AsyncIterator[tuple[str, str]]:
-        """Yield (token, provider) pairs from Groq or Cerebras."""
+        """Yield (token, provider) pairs from Groq."""
         settings = get_settings()
         messages = self.build_prompt(query, context)
-        providers = [
-            ("groq", settings.groq_api_key, settings.groq_base_url, settings.groq_model),
-            (
-                "cerebras",
-                settings.cerebras_api_key,
-                settings.cerebras_base_url,
-                settings.cerebras_model,
-            ),
-        ]
-
-        last_error: Exception | None = None
-        for name, api_key, base_url, model in providers:
-            if not api_key:
-                continue
-            try:
-                client = AsyncOpenAI(api_key=api_key, base_url=base_url)
-                stream = await client.chat.completions.create(
-                    model=model,
-                    messages=messages,
-                    temperature=settings.llm_temperature,
-                    max_tokens=settings.llm_max_tokens,
-                    stream=True,
-                )
-                logger.info("Generating with provider=%s model=%s", name, model)
-                async for event in stream:
-                    delta = event.choices[0].delta.content or ""
-                    if delta:
-                        yield delta, name
-                return
-            except Exception as exc:
-                last_error = exc
-                logger.exception("Provider %s failed; trying fallback", name)
-
-        raise RuntimeError(f"All LLM providers failed: {last_error}")
+        if not settings.groq_api_key:
+            raise RuntimeError("GROQ_API_KEY is not configured")
+        client = AsyncOpenAI(
+            api_key=settings.groq_api_key, base_url=settings.groq_base_url
+        )
+        stream = await client.chat.completions.create(
+            model=settings.groq_model,
+            messages=messages,
+            temperature=settings.llm_temperature,
+            max_tokens=settings.llm_max_tokens,
+            stream=True,
+        )
+        logger.info("Generating with model=%s", settings.groq_model)
+        async for event in stream:
+            delta = event.choices[0].delta.content if event.choices else None
+            if delta:
+                yield delta, "groq"
 
     @staticmethod
     def _anti_lost_in_middle(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:

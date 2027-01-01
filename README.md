@@ -35,7 +35,7 @@ flowchart LR
   A --> N[(Neon + pgvector)]
   A --> E[Voyage / Mistral embeddings]
   A --> R[Cohere rerank]
-  A --> L[Groq → Cerebras LLM]
+  A --> L[Groq LLM]
 ```
 
 Rough pipeline: input checks → semantic cache → query rewrite / HyDE → BM25 + pgvector (RRF) → retrieval checks → Cohere rerank → pack context → stream answer → output checks → cache / log.
@@ -52,7 +52,7 @@ Longer notes: [`docs/architecture.md`](docs/architecture.md).
 | DB | Neon Postgres + pgvector |
 | Embeddings | Voyage (preferred) or Mistral |
 | Rerank | Cohere |
-| LLM | Groq primary, Cerebras fallback |
+| LLM | Groq |
 
 DB note: Neon Postgres + pgvector today. Same schema and retrieval SQL work on Supabase (also Postgres + `vector`) if you point `DATABASE_URL` there.
 
@@ -87,7 +87,6 @@ Choices made in this demo:
 - **Query transform:** a question can be split, rewritten or expanded with HyDE before the search. This costs extra embedding and LLM calls.
 - **Semantic cache:** near-duplicate questions can reuse a prior answer (similarity threshold ~0.95).
 - **No OCR / no local torch:** text PDFs only; Voyage or Mistral embeds. Fits Vercel size and cold-start limits; scanned PDFs fail instead of shipping a heavy model.
-- **LLM failover:** Groq first, Cerebras if Groq is down or rate-limited.
 
 ## Repository layout
 
@@ -134,7 +133,7 @@ Required for a working demo:
 - `DATABASE_URL`
 - Embedding key: `VOYAGE_API_KEY` and/or `MISTRAL_API_KEY`
 - `COHERE_API_KEY` (rerank; optional but recommended)
-- `GROQ_API_KEY` (and ideally `CEREBRAS_API_KEY`)
+- `GROQ_API_KEY`
 - `CRON_SECRET`
 - `CORS_ORIGINS` (include your web origin)
 - `NEXT_PUBLIC_API_URL`

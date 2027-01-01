@@ -23,11 +23,8 @@ class Settings(BaseSettings):
     database_url: str = ""
 
     groq_api_key: str = ""
-    cerebras_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
-    cerebras_model: str = "gpt-oss-120b"
     groq_base_url: str = "https://api.groq.com/openai/v1"
-    cerebras_base_url: str = "https://api.cerebras.ai/v1"
 
     voyage_api_key: str = ""
     voyage_model: str = "voyage-4"
